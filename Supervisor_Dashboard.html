@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kigen — Instructor Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:        #080c10;
+            --surface:   #0e1419;
+            --border:    #1e2832;
+            --border-hi: #2e3d4d;
+            --green:     #00e676;
+            --green-dim: #00e67622;
+            --amber:     #ffb300;
+            --amber-dim: #ffb30018;
+            --red:       #ff1744;
+            --red-dim:   #ff174418;
+            --blue:      #40c4ff;
+            --blue-dim:  #40c4ff18;
+            --text:      #e8edf2;
+            --muted:     #5a7080;
+            --mono:      'IBM Plex Mono', monospace;
+            --sans:      'IBM Plex Sans', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* ── Scanline texture ── */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0,0,0,0.08) 2px,
+                rgba(0,0,0,0.08) 4px
+            );
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* ── Header ── */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 32px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .logo {
+            font-family: var(--mono);
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: var(--green);
+        }
+        .logo span { color: var(--muted); }
+        .header-right {
+            display: flex; align-items: center; gap: 20px;
+        }
+        .status-dot {
+            display: flex; align-items: center; gap: 7px;
+            font-family: var(--mono); font-size: 11px;
+            color: var(--muted); letter-spacing: 1px;
+        }
+        .dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--muted);
+        }
+        .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 2s infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        #clock {
+            font-family: var(--mono); font-size: 12px;
+            color: var(--muted); letter-spacing: 2px;
+        }
+
+        /* ── Main layout ── */
+        main {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 36px 32px 80px;
+        }
+
+        /* ── Config notice ── */
+        #configBanner {
+            display: none;
+            background: var(--amber-dim);
+            border: 1px solid var(--amber);
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 24px;
+            font-size: 13px;
+            color: var(--amber);
+            font-family: var(--mono);
+        }
+        #configBanner b { color: var(--amber); }
+
+        /* ── Section heading ── */
+        .section-label {
+            font-family: var(--mono);
+            font-size: 10px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 14px;
+        }
+
+        /* ── Grid ── */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; margin-bottom: 20px; }
+        @media(max-width: 700px) {
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+        }
+
+        /* ── Card ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 24px;
+            position: relative;
+            transition: border-color 0.2s;
+        }
+        .card:hover { border-color: var(--border-hi); }
+        .card-title {
+            font-size: 11px;
+            font-family: var(--mono);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 14px;
+        }
+
+        /* ── Stat cards ── */
+        .stat-value {
+            font-family: var(--mono);
+            font-size: 38px;
+            font-weight: 600;
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+        .stat-label { font-size: 12px; color: var(--muted); }
+        .stat-value.green { color: var(--green); }
+        .stat-value.amber { color: var(--amber); }
+        .stat-value.red   { color: var(--red); }
+        .stat-value.blue  { color: var(--blue); }
+
+        /* ── Reset key card ── */
+        .key-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 28px;
+            margin-bottom: 20px;
+        }
+        .key-display {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px 24px;
+            margin: 16px 0;
+        }
+        #currentKey {
+            font-family: var(--mono);
+            font-size: 42px;
+            font-weight: 600;
+            letter-spacing: 10px;
+            color: var(--green);
+            text-shadow: 0 0 20px var(--green);
+            transition: all 0.3s;
+        }
+        #currentKey.syncing {
+            color: var(--amber);
+            text-shadow: 0 0 20px var(--amber);
+            animation: pulse-key 0.5s infinite;
+        }
+        @keyframes pulse-key { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+        .copy-btn {
+            background: var(--green-dim);
+            border: 1px solid var(--green);
+            color: var(--green);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 1px;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+        .copy-btn:hover { background: var(--green); color: #000; }
+
+        .key-meta {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--muted);
+            display: flex; gap: 20px; flex-wrap: wrap;
+        }
+        .key-meta span { display: flex; align-items: center; gap: 6px; }
+
+        /* ── Buttons ── */
+        .btn-primary {
+            background: var(--green);
+            color: #000;
+            border: none;
+            padding: 13px 26px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: all 0.15s;
+        }
+        .btn-primary:hover { background: #00ff88; transform: translateY(-1px); }
+        .btn-primary:disabled {
+            background: var(--border); color: var(--muted);
+            cursor: default; transform: none;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--blue);
+            border: 1px solid var(--blue);
+            padding: 11px 22px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: 1px;
+            transition: all 0.15s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-secondary:hover { background: var(--blue-dim); }
+
+        .btn-danger {
+            background: transparent;
+            color: var(--red);
+            border: 1px solid var(--red);
+            padding: 11px 22px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: 1px;
+            transition: all 0.15s;
+        }
+        .btn-danger:hover { background: var(--red-dim); }
+
+        .btn-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+
+        /* ── Log table ── */
+        .log-card { margin-bottom: 20px; }
+        .log-toolbar {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 14px; flex-wrap: wrap; gap: 10px;
+        }
+        .log-search {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 14px;
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 12px;
+            width: 220px;
+            transition: border-color 0.2s;
+        }
+        .log-search:focus { outline: none; border-color: var(--blue); }
+        .log-search::placeholder { color: var(--muted); }
+
+        .filter-tabs {
+            display: flex; gap: 4px;
+        }
+        .ftab {
+            padding: 6px 12px;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s;
+            letter-spacing: 1px;
+        }
+        .ftab.active, .ftab:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+        .ftab.active { font-weight: 600; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        thead tr { border-bottom: 1px solid var(--border); }
+        th {
+            font-family: var(--mono); font-size: 10px;
+            letter-spacing: 2px; text-transform: uppercase;
+            color: var(--muted); padding: 10px 14px;
+            text-align: left; white-space: nowrap;
+        }
+        td {
+            padding: 11px 14px;
+            font-size: 13px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        tbody tr { transition: background 0.1s; }
+        tbody tr:hover { background: #ffffff06; }
+        tbody tr:last-child td { border-bottom: none; }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-family: var(--mono);
+            font-size: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .badge-green  { background: var(--green-dim); color: var(--green); border: 1px solid #00e67640; }
+        .badge-amber  { background: var(--amber-dim); color: var(--amber); border: 1px solid #ffb30040; }
+        .badge-red    { background: var(--red-dim);   color: var(--red);   border: 1px solid #ff174440; }
+        .badge-blue   { background: var(--blue-dim);  color: var(--blue);  border: 1px solid #40c4ff40; }
+        .badge-muted  { background: #ffffff08; color: var(--muted); border: 1px solid var(--border); }
+
+        .empty-state {
+            text-align: center; padding: 48px 20px;
+            color: var(--muted); font-family: var(--mono); font-size: 12px;
+        }
+        .empty-state .icon { font-size: 32px; margin-bottom: 12px; opacity: 0.4; }
+
+        /* ── Toast ── */
+        #toast {
+            position: fixed; bottom: 28px; right: 28px;
+            background: var(--surface); border: 1px solid var(--green);
+            color: var(--green); padding: 12px 20px;
+            border-radius: 8px; font-family: var(--mono); font-size: 12px;
+            letter-spacing: 1px; z-index: 9000;
+            opacity: 0; transform: translateY(10px);
+            transition: all 0.25s;
+            pointer-events: none;
+        }
+        #toast.show { opacity: 1; transform: translateY(0); }
+        #toast.error { border-color: var(--red); color: var(--red); }
+
+        /* ── Modal ── */
+        .modal-bg {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.75); z-index: 500;
+            justify-content: center; align-items: center; padding: 20px;
+        }
+        .modal-bg.open { display: flex; }
+        .modal {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; padding: 32px; max-width: 440px; width: 100%;
+        }
+        .modal h3 { font-size: 16px; margin-bottom: 8px; }
+        .modal p { color: var(--muted); font-size: 14px; margin-bottom: 24px; line-height: 1.6; }
+        .modal-row { display: flex; gap: 10px; justify-content: flex-end; }
+
+        /* ── Refresh indicator ── */
+        #refreshBar {
+            height: 2px; background: var(--green); width: 0%;
+            position: fixed; top: 0; left: 0; z-index: 200;
+            transition: width 0.1s linear;
+        }
+
+        /* ── Setup overlay ── */
+        #setupOverlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.9); z-index: 400;
+            justify-content: center; align-items: center; padding: 20px;
+        }
+        #setupOverlay.open { display: flex; }
+        .setup-box {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; padding: 36px; max-width: 500px; width: 100%;
+        }
+        .setup-box h2 { margin-bottom: 6px; }
+        .setup-box p  { color: var(--muted); font-size: 13px; margin-bottom: 24px; line-height: 1.6; }
+        .setup-field  { margin-bottom: 16px; }
+        .setup-field label {
+            display: block; font-family: var(--mono); font-size: 10px;
+            letter-spacing: 2px; text-transform: uppercase;
+            color: var(--muted); margin-bottom: 6px;
+        }
+        .setup-field input {
+            width: 100%; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 6px; padding: 11px 14px; color: var(--text);
+            font-family: var(--mono); font-size: 13px; transition: border-color 0.2s;
+        }
+        .setup-field input:focus { outline: none; border-color: var(--green); }
+        .setup-field input::placeholder { color: var(--muted); }
+    </style>
+</head>
+<body>
+
+<div id="refreshBar"></div>
+
+<!-- ── SETUP OVERLAY (shown on first visit) ── -->
+<div id="setupOverlay" class="modal-bg">
+    <div class="setup-box">
+        <h2>Configure Dashboard</h2>
+        <p>Enter your Apps Script deployment URL and Google Spreadsheet URL. These are saved to your browser — nothing is sent anywhere else.</p>
+        <div class="setup-field">
+            <label>Apps Script URL</label>
+            <input type="url" id="cfgScript" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div class="setup-field">
+            <label>Spreadsheet URL (for log link)</label>
+            <input type="url" id="cfgSheet" placeholder="https://docs.google.com/spreadsheets/d/...">
+        </div>
+        <div class="btn-row">
+            <button class="btn-primary" onclick="saveConfig()">SAVE & CONTINUE</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── CONFIRM MODAL ── -->
+<div id="confirmModal" class="modal-bg">
+    <div class="modal">
+        <h3>Regenerate Reset Key?</h3>
+        <p>This will immediately replace the current key across all active exam sessions. Students currently locked out will need the new key.</p>
+        <div class="modal-row">
+            <button class="btn-danger" onclick="closeConfirm()">Cancel</button>
+            <button class="btn-primary" onclick="confirmGenerate()">REGENERATE</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── HEADER ── -->
+<header>
+    <div class="logo">KIGEN <span>/ INSTRUCTOR CONSOLE</span></div>
+    <div class="header-right">
+        <div class="status-dot">
+            <div class="dot" id="connDot"></div>
+            <span id="connText">CONNECTING</span>
+        </div>
+        <div id="clock">--:--:--</div>
+    </div>
+</header>
+
+<!-- ── MAIN ── -->
+<main>
+
+    <!-- Config warning -->
+    <div id="configBanner">
+        ⚠ <b>NOT CONFIGURED</b> — Click the settings button below to enter your Apps Script URL.
+    </div>
+
+    <!-- Stats row -->
+    <div class="section-label">Live Overview</div>
+    <div class="grid-3" style="margin-bottom:24px;">
+        <div class="card">
+            <div class="card-title">Logged In</div>
+            <div class="stat-value green" id="statLogins">—</div>
+            <div class="stat-label">students verified</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Violations</div>
+            <div class="stat-value amber" id="statViolations">—</div>
+            <div class="stat-label">tab switches flagged</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Locked Sessions</div>
+            <div class="stat-value red" id="statLocked">—</div>
+            <div class="stat-label">awaiting reset key</div>
+        </div>
+    </div>
+
+    <!-- Reset key -->
+    <div class="section-label">Reset Key Management</div>
+    <div class="key-card">
+        <div class="card-title">MASTER RESET KEY</div>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:4px;">
+            Give this code to a locked-out student to restore their session.
+            Regenerating instantly replaces the key on all active sessions.
+        </p>
+        <div class="key-display">
+            <div id="currentKey">——————</div>
+            <button class="copy-btn" onclick="copyKey()" id="copyBtn" disabled>COPY</button>
+        </div>
+        <div class="key-meta">
+            <span>⏱ Generated: <b id="keyTime">never</b></span>
+            <span>🔄 Uses since last gen: <b id="keyUses">0</b></span>
+        </div>
+        <div class="btn-row">
+            <button class="btn-primary" onclick="openConfirm()" id="genBtn">GENERATE NEW KEY</button>
+            <a id="sheetLink" href="#" target="_blank" class="btn-secondary">VIEW LOG SHEET →</a>
+            <button class="btn-secondary" onclick="openSetup()" style="margin-left:auto;">⚙ SETTINGS</button>
+        </div>
+    </div>
+
+    <!-- Log -->
+    <div class="section-label">Activity Log</div>
+    <div class="card log-card">
+        <div class="log-toolbar">
+            <div class="filter-tabs">
+                <button class="ftab active" data-filter="all"     onclick="setFilter(this)">ALL</button>
+                <button class="ftab"        data-filter="login"   onclick="setFilter(this)">LOGINS</button>
+                <button class="ftab"        data-filter="strike"  onclick="setFilter(this)">STRIKES</button>
+                <button class="ftab"        data-filter="lock"    onclick="setFilter(this)">LOCKS</button>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <input type="text" class="log-search" id="searchBox"
+                       placeholder="Search name / reg…" oninput="renderLog()">
+                <button class="btn-secondary" style="padding:8px 14px;font-size:11px;" onclick="refreshLog()">↻ REFRESH</button>
+                <button class="btn-secondary" style="padding:8px 14px;font-size:11px;" onclick="exportCSV()">↓ CSV</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Name</th>
+                        <th>Reg No</th>
+                        <th>Email</th>
+                        <th>Event</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody id="logBody"></tbody>
+            </table>
+        </div>
+        <div id="emptyState" class="empty-state" style="display:none;">
+            <div class="icon">📋</div>
+            No log entries found.
+        </div>
+    </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────
+//  CONFIG — loaded from localStorage
+// ─────────────────────────────────────────────────────────────────
+let SCRIPT_URL  = localStorage.getItem('kigen_script_url') || '';
+let SHEET_URL   = localStorage.getItem('kigen_sheet_url')  || '';
+
+// ── State ─────────────────────────────────────────────────────────
+let allLogs      = [];
+let currentFilter= 'all';
+let keyUseCount  = 0;
+let autoRefreshT = null;
+
+// ── Boot ──────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    if (!SCRIPT_URL) {
+        showSetup();
+    } else {
+        applyConfig();
+        refreshAll();
+        startAutoRefresh();
+    }
+});
+
+// ─────────────────────────────────────────────────────────────────
+//  Config / Setup
+// ─────────────────────────────────────────────────────────────────
+function showSetup() {
+    document.getElementById('cfgScript').value = SCRIPT_URL;
+    document.getElementById('cfgSheet').value  = SHEET_URL;
+    document.getElementById('setupOverlay').classList.add('open');
+    document.getElementById('configBanner').style.display = 'block';
+}
+
+function openSetup() {
+    document.getElementById('cfgScript').value = SCRIPT_URL;
+    document.getElementById('cfgSheet').value  = SHEET_URL;
+    document.getElementById('setupOverlay').classList.add('open');
+}
+
+function saveConfig() {
+    const s = document.getElementById('cfgScript').value.trim();
+    const h = document.getElementById('cfgSheet').value.trim();
+    if (!s || !s.startsWith('https://')) return toast('Enter a valid Apps Script URL.', true);
+    SCRIPT_URL = s;
+    SHEET_URL  = h;
+    localStorage.setItem('kigen_script_url', s);
+    localStorage.setItem('kigen_sheet_url',  h);
+    document.getElementById('setupOverlay').classList.remove('open');
+    document.getElementById('configBanner').style.display = 'none';
+    applyConfig();
+    refreshAll();
+    startAutoRefresh();
+    toast('Configuration saved.');
+}
+
+function applyConfig() {
+    const link = document.getElementById('sheetLink');
+    if (SHEET_URL) {
+        link.href = SHEET_URL;
+    } else {
+        link.removeAttribute('href');
+        link.style.opacity = '0.4';
+        link.style.cursor  = 'default';
+        link.style.pointerEvents = 'none';
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Clock
+// ─────────────────────────────────────────────────────────────────
+function tickClock() {
+    const now = new Date();
+    document.getElementById('clock').innerText =
+        pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Refresh all data
+// ─────────────────────────────────────────────────────────────────
+function refreshAll() {
+    if (!SCRIPT_URL) return;
+    fetchLog();
+    fetchStats();
+    fetchCurrentKey();
+}
+
+function startAutoRefresh() {
+    if (autoRefreshT) clearInterval(autoRefreshT);
+    autoRefreshT = setInterval(refreshAll, 30000); // every 30s
+    animateRefreshBar();
+}
+
+function animateRefreshBar() {
+    const bar = document.getElementById('refreshBar');
+    let pct = 0;
+    const tick = setInterval(() => {
+        pct += (100 / 300); // 30s × 10 ticks/s
+        bar.style.width = Math.min(pct, 99) + '%';
+        if (pct >= 99) {
+            clearInterval(tick);
+            setTimeout(() => { bar.style.width = '0%'; animateRefreshBar(); }, 400);
+        }
+    }, 100);
+}
+
+function refreshLog() {
+    fetchLog();
+    fetchStats();
+    toast('Log refreshed.');
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Fetch current key from server
+// ─────────────────────────────────────────────────────────────────
+async function fetchCurrentKey() {
+    if (!SCRIPT_URL) return;
+    try {
+        const res  = await fetch(`${SCRIPT_URL}?action=getSettings`);
+        const data = await res.json();
+        if (data.resetKey) {
+            document.getElementById('currentKey').innerText = data.resetKey;
+            document.getElementById('copyBtn').disabled = false;
+        }
+    } catch { /* silent — connection dot handles this */ }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Fetch stats
+// ─────────────────────────────────────────────────────────────────
+async function fetchStats() {
+    if (!SCRIPT_URL) return;
+    setConn(true);
+    try {
+        const res  = await fetch(`${SCRIPT_URL}?action=getStats`);
+        const data = await res.json();
+        document.getElementById('statLogins').innerText     = data.logins     ?? '—';
+        document.getElementById('statViolations').innerText = data.violations ?? '—';
+        document.getElementById('statLocked').innerText     = data.locked     ?? '—';
+        setConn(true);
+    } catch {
+        setConn(false);
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Fetch log
+// ─────────────────────────────────────────────────────────────────
+async function fetchLog() {
+    if (!SCRIPT_URL) return;
+    try {
+        const res  = await fetch(`${SCRIPT_URL}?action=getLog`);
+        const data = await res.json();
+        if (Array.isArray(data.rows)) {
+            allLogs = data.rows.reverse(); // newest first
+            renderLog();
+        }
+    } catch { /* silent */ }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Render log table
+// ─────────────────────────────────────────────────────────────────
+function renderLog() {
+    const search = document.getElementById('searchBox').value.toLowerCase();
+    const rows   = allLogs.filter(r => {
+        const matchFilter = currentFilter === 'all' ||
+            (currentFilter === 'login'  && r[4]?.toLowerCase().includes('login')) ||
+            (currentFilter === 'strike' && r[4]?.toLowerCase().includes('strike')) ||
+            (currentFilter === 'lock'   && r[4]?.toLowerCase().includes('lock'));
+        const matchSearch = !search ||
+            (r[1] || '').toLowerCase().includes(search) ||
+            (r[2] || '').toLowerCase().includes(search) ||
+            (r[3] || '').toLowerCase().includes(search);
+        return matchFilter && matchSearch;
+    });
+
+    const tbody = document.getElementById('logBody');
+    const empty = document.getElementById('emptyState');
+
+    if (rows.length === 0) {
+        tbody.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+    }
+    empty.style.display = 'none';
+
+    tbody.innerHTML = rows.map(r => {
+        const event  = r[4] || '';
+        const badge  = eventBadge(event);
+        const ts     = r[0] ? new Date(r[0]).toLocaleTimeString() : '—';
+        return `<tr>
+            <td style="font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap">${ts}</td>
+            <td style="font-weight:500">${esc(r[1]) || '—'}</td>
+            <td style="font-family:var(--mono);font-size:12px">${esc(r[2]) || '—'}</td>
+            <td style="font-size:12px;color:var(--muted)">${esc(r[3]) || '—'}</td>
+            <td><span class="badge ${badge.cls}">${badge.label}</span></td>
+            <td style="font-size:12px;color:var(--muted)">${esc(r[5]) || ''}</td>
+        </tr>`;
+    }).join('');
+}
+
+function eventBadge(event) {
+    const e = (event || '').toLowerCase();
+    if (e.includes('lock'))     return { cls: 'badge-red',   label: 'LOCKED'  };
+    if (e.includes('strike'))   return { cls: 'badge-amber', label: 'STRIKE'  };
+    if (e.includes('login') || e.includes('verified')) return { cls: 'badge-green', label: 'LOGIN' };
+    if (e.includes('otp'))      return { cls: 'badge-blue',  label: 'OTP'     };
+    return { cls: 'badge-muted', label: event.substring(0,12).toUpperCase() };
+}
+
+function setFilter(btn) {
+    document.querySelectorAll('.ftab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderLog();
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Key generation
+// ─────────────────────────────────────────────────────────────────
+function openConfirm()  { document.getElementById('confirmModal').classList.add('open'); }
+function closeConfirm() { document.getElementById('confirmModal').classList.remove('open'); }
+
+async function confirmGenerate() {
+    closeConfirm();
+    if (!SCRIPT_URL) return toast('Configure Apps Script URL first.', true);
+
+    const newKey = String(Math.floor(100000 + Math.random() * 900000));
+    const keyEl  = document.getElementById('currentKey');
+    const genBtn = document.getElementById('genBtn');
+
+    keyEl.classList.add('syncing');
+    keyEl.innerText = '······';
+    genBtn.disabled = true;
+
+    try {
+        const res  = await fetch(`${SCRIPT_URL}?action=updateResetKey&newKey=${newKey}`);
+        const data = await res.json();
+
+        if (data.status === 'ok') {
+            keyEl.innerText = newKey;
+            keyEl.classList.remove('syncing');
+            document.getElementById('keyTime').innerText = new Date().toLocaleTimeString();
+            document.getElementById('copyBtn').disabled = false;
+            keyUseCount = 0;
+            document.getElementById('keyUses').innerText = '0';
+            toast('New key synced to all sessions.');
+        } else {
+            throw new Error('Server returned error');
+        }
+    } catch {
+        keyEl.classList.remove('syncing');
+        keyEl.innerText = 'ERROR';
+        toast('Failed to sync key. Check connection.', true);
+    }
+    genBtn.disabled = false;
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Copy key
+// ─────────────────────────────────────────────────────────────────
+function copyKey() {
+    const key = document.getElementById('currentKey').innerText;
+    if (!key || key === '——————' || key === 'ERROR') return;
+    navigator.clipboard.writeText(key).then(() => {
+        keyUseCount++;
+        document.getElementById('keyUses').innerText = keyUseCount;
+        toast('Key copied to clipboard.');
+    }).catch(() => toast('Copy failed — select and copy manually.', true));
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Export CSV
+// ─────────────────────────────────────────────────────────────────
+function exportCSV() {
+    if (!allLogs.length) return toast('No log data to export.', true);
+    const header = ['Timestamp','Name','RegNo','Email','Event','Notes'];
+    const lines  = [header, ...allLogs].map(r =>
+        r.map(c => `"${(c||'').toString().replace(/"/g,'""')}"`).join(',')
+    );
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = `kigen-log-${datestamp()}.csv`;
+    a.click(); URL.revokeObjectURL(url);
+    toast('CSV exported.');
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Connectivity indicator
+// ─────────────────────────────────────────────────────────────────
+function setConn(online) {
+    const dot  = document.getElementById('connDot');
+    const text = document.getElementById('connText');
+    if (online) {
+        dot.className  = 'dot live';
+        text.innerText = 'LIVE';
+        text.style.color = 'var(--green)';
+    } else {
+        dot.className  = 'dot';
+        text.innerText = 'OFFLINE';
+        text.style.color = 'var(--red)';
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Toast
+// ─────────────────────────────────────────────────────────────────
+let toastT;
+function toast(msg, isError) {
+    const el = document.getElementById('toast');
+    el.innerText = msg;
+    el.className = 'show' + (isError ? ' error' : '');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { el.className = ''; }, 3000);
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Utilities
+// ─────────────────────────────────────────────────────────────────
+function pad(n)      { return String(n).padStart(2,'0'); }
+function esc(s)      { return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function datestamp() { return new Date().toISOString().slice(0,10); }
+</script>
+</body>
+</html>

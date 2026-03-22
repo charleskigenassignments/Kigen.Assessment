@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kigen — Secure Exam Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:       #070a0f;
+            --surface:  #0d1219;
+            --card:     #111820;
+            --border:   #1c2733;
+            --border-hi:#2a3a4a;
+            --green:    #00d084;
+            --green-lo: #00d08414;
+            --amber:    #f5a623;
+            --amber-lo: #f5a62314;
+            --red:      #ff3b5c;
+            --red-lo:   #ff3b5c14;
+            --blue:     #38bdf8;
+            --blue-lo:  #38bdf814;
+            --text:     #dde4ec;
+            --muted:    #4a6272;
+            --mono:     'JetBrains Mono', monospace;
+            --sans:     'Sora', sans-serif;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* subtle grid texture */
+        body::after {
+            content:'';
+            position:fixed; inset:0;
+            background-image:
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 40px 40px;
+            opacity: 0.18;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── SETUP SCREEN ── */
+        #setup {
+            display: flex; justify-content: center; align-items: center;
+            flex: 1; padding: 20px; position: relative; z-index: 10;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 36px 32px;
+            width: 100%; max-width: 440px;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(0,208,132,0.04);
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content:'';
+            position:absolute; top:0; left:0; right:0;
+            height:2px;
+            background: linear-gradient(90deg, transparent, var(--green), transparent);
+        }
+
+        .logo-mark {
+            display: inline-flex;
+            align-items: center; justify-content: center;
+            width: 48px; height: 48px;
+            background: var(--green-lo);
+            border: 1px solid var(--green);
+            border-radius: 12px;
+            margin-bottom: 18px;
+        }
+        .logo-mark svg { width:22px; height:22px; fill:var(--green); }
+
+        .card h2 {
+            font-size: 20px; font-weight: 600;
+            color: var(--text); margin-bottom: 4px;
+        }
+        .card .sub {
+            font-size: 12px; color: var(--muted);
+            margin-bottom: 24px; font-family: var(--mono);
+            letter-spacing: 1px;
+        }
+
+        .field { margin-bottom: 10px; text-align: left; }
+        .field label {
+            display: block;
+            font-family: var(--mono);
+            font-size: 10px; letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--muted); margin-bottom: 5px;
+        }
+        input {
+            width: 100%; padding: 11px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-family: var(--mono); font-size: 13px;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+        input:focus { border-color: var(--blue); }
+        input::placeholder { color: var(--muted); }
+        input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .row { display: flex; gap: 8px; }
+        .row input { flex: 1; }
+
+        #otpBtn {
+            padding: 11px 14px; white-space: nowrap;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--blue); font-family: var(--mono);
+            font-size: 11px; letter-spacing: 1px;
+            cursor: pointer; transition: all 0.15s;
+            margin-top: 0;
+        }
+        #otpBtn:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-lo); }
+        #otpBtn:disabled { opacity: 0.4; cursor: default; }
+
+        #otpField { display: none; margin-top: 10px; }
+        #otpInput {
+            text-align: center;
+            letter-spacing: 8px;
+            font-size: 22px; font-weight: 600;
+        }
+
+        .start-btn {
+            width: 100%; padding: 14px;
+            border: none; border-radius: 10px;
+            background: var(--green);
+            color: #000;
+            font-family: var(--mono); font-size: 12px;
+            font-weight: 700; letter-spacing: 3px;
+            text-transform: uppercase;
+            cursor: pointer;
+            margin-top: 16px;
+            transition: all 0.15s;
+        }
+        .start-btn:hover:not(:disabled) { background: #00f09a; transform: translateY(-1px); }
+        .start-btn:disabled {
+            background: var(--border); color: var(--muted);
+            cursor: not-allowed; transform: none;
+        }
+
+        #statusMsg {
+            font-family: var(--mono); font-size: 11px;
+            min-height: 16px; margin-top: 10px;
+            transition: color 0.2s;
+        }
+        #statusMsg.err  { color: var(--red); }
+        #statusMsg.ok   { color: var(--green); }
+        #statusMsg.info { color: var(--muted); }
+
+        .spinner {
+            display: inline-block; width: 11px; height: 11px;
+            border: 2px solid #ffffff22; border-top-color: currentColor;
+            border-radius: 50%; animation: spin 0.7s linear infinite;
+            vertical-align: middle; margin-right: 5px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── STATUS BAR ── */
+        #statusBar {
+            display: none;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 22px;
+            z-index: 100; position: relative;
+        }
+        .hud {
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        #strikeText {
+            font-family: var(--mono); font-size: 11px;
+            letter-spacing: 1px; color: var(--green);
+            display: flex; align-items: center; gap: 6px;
+        }
+        .hud-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 6px var(--green);
+            animation: pulse-dot 2s infinite;
+        }
+        .hud-dot.warn  { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+        .hud-dot.dead  { background: var(--red);   box-shadow: none; animation: none; }
+        @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        #examTimer {
+            font-family: var(--mono); font-size: 20px; font-weight: 700;
+            color: var(--blue); letter-spacing: 3px;
+        }
+        #examTimer.warn { color: var(--amber); animation: blink-t 1s infinite; }
+        #examTimer.crit { color: var(--red);   animation: blink-t 0.5s infinite; }
+        @keyframes blink-t { 50% { opacity: 0.5; } }
+
+        /* ── EXAM FRAME ── */
+        #iframeWrap {
+            display: none; flex: 1; position: relative; z-index: 1;
+        }
+        #examFrame { width:100%; height:100%; border:none; background:white; display:block; }
+
+        /* ── OVERLAYS ── */
+        .overlay-base {
+            display: none; position: fixed; inset: 0;
+            z-index: 9000;
+            justify-content: center; align-items: center;
+            flex-direction: column; text-align: center; padding: 30px;
+        }
+
+        /* Countdown */
+        #countdownOverlay {
+            background: rgba(7,10,15,0.97);
+            backdrop-filter: blur(4px);
+        }
+        #countdownOverlay h1 {
+            font-family: var(--mono); font-size: 110px; font-weight: 700;
+            color: var(--red); line-height: 1;
+            text-shadow: 0 0 40px var(--red);
+        }
+        #countdownOverlay p {
+            font-family: var(--mono); font-size: 13px;
+            letter-spacing: 4px; color: var(--muted);
+            margin-top: 16px; text-transform: uppercase;
+        }
+
+        /* Warning (strike 1) */
+        #warningOverlay {
+            background: #1a0505;
+            border: 2px solid var(--red);
+        }
+        #warningOverlay h1 { font-size: 28px; color: var(--red); margin-bottom: 12px; }
+        #warningOverlay p  { color: #c9a0a0; font-size: 15px; line-height: 1.7; max-width: 400px; }
+        #warningOverlay .ack {
+            margin-top: 28px;
+            padding: 13px 40px;
+            border-radius: 50px;
+            background: var(--red);
+            color: white; border: none;
+            font-family: var(--mono); font-size: 12px;
+            font-weight: 700; letter-spacing: 2px;
+            cursor: pointer; transition: all 0.15s;
+        }
+        #warningOverlay .ack:hover { background: #ff5577; }
+
+        /* Locked */
+        #lockedOverlay {
+            background: var(--bg);
+            border: none;
+        }
+        .lock-card {
+            background: var(--card);
+            border: 1px solid var(--red);
+            border-radius: 16px;
+            padding: 36px 32px;
+            max-width: 400px; width: 100%;
+            box-shadow: 0 0 60px rgba(255,59,92,0.12);
+        }
+        .lock-icon { font-size: 42px; margin-bottom: 14px; }
+        .lock-card h2 { font-size: 22px; color: var(--red); margin-bottom: 8px; }
+        .lock-card p  { color: var(--muted); font-size: 13px; margin-bottom: 22px; line-height: 1.6; }
+        #lockReason {
+            font-family: var(--mono); font-size: 12px;
+            color: var(--amber); margin-bottom: 20px;
+            padding: 8px 12px; background: var(--amber-lo);
+            border: 1px solid var(--amber); border-radius: 6px;
+        }
+        #reKey { text-align:center; letter-spacing:4px; font-size:16px; }
+        .unlock-btn {
+            width: 100%; padding: 12px;
+            background: var(--red-lo); border: 1px solid var(--red);
+            color: var(--red);
+            border-radius: 8px; font-family: var(--mono);
+            font-size: 11px; font-weight: 700; letter-spacing: 2px;
+            cursor: pointer; margin-top: 10px; transition: all 0.15s;
+        }
+        .unlock-btn:hover { background: var(--red); color: white; }
+
+        /* Offline banner */
+        #offlineBanner {
+            display: none; position: fixed; top: 0; left: 0; right: 0;
+            background: var(--amber); color: #000;
+            text-align: center; padding: 6px;
+            font-family: var(--mono); font-size: 11px;
+            font-weight: 700; letter-spacing: 2px;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div id="offlineBanner">⚠ INTERNET INTERRUPTED</div>
+
+<!-- ── SETUP ── -->
+<div id="setup">
+    <div class="card">
+        <div class="logo-mark">
+            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4l6 2.67V11c0 3.93-2.67 7.62-6 8.93C8.67 18.62 6 14.93 6 11V7.67L12 5z"/></svg>
+        </div>
+        <h2>Exam Verification</h2>
+        <p class="sub">KIGEN SECURE EXAM PORTAL</p>
+
+        <div class="field">
+            <label>Full Name</label>
+            <input type="text" id="uName" placeholder="Enter your full name" autocomplete="off">
+        </div>
+        <div class="field">
+            <label>Registration Number</label>
+            <input type="text" id="uReg" placeholder="Enter your reg number" autocomplete="off">
+        </div>
+        <div class="field">
+            <label>Gmail Address</label>
+            <div class="row">
+                <input type="email" id="uEmail" placeholder="yourname@gmail.com" autocomplete="off">
+                <button id="otpBtn" onclick="sendOTP()" disabled>GET OTP</button>
+            </div>
+        </div>
+
+        <div id="otpField" class="field">
+            <label>One-Time Code</label>
+            <input type="text" id="otpInput" placeholder="· · · ·"
+                   maxlength="4" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
+        </div>
+
+        <button class="start-btn" id="startBtn" onclick="syncAndStart()" disabled>
+            VERIFY &amp; START EXAM
+        </button>
+        <p id="statusMsg" class="info"></p>
+    </div>
+</div>
+
+<!-- ── COUNTDOWN ── -->
+<div class="overlay-base" id="countdownOverlay">
+    <h1 id="countDisp">10</h1>
+    <p>Return to exam immediately</p>
+</div>
+
+<!-- ── STRIKE 1 WARNING ── -->
+<div class="overlay-base" id="warningOverlay">
+    <h1>⚠ STRIKE 1 ISSUED</h1>
+    <p>You switched away from the exam window.<br><br>
+       <strong>One more violation will permanently lock your session.</strong><br>
+       Your instructor has been notified.</p>
+    <button class="ack" onclick="acknowledgeWarning()">ACKNOWLEDGE &amp; RESUME</button>
+</div>
+
+<!-- ── EXAM FRAME ── -->
+<div id="statusBar">
+    <div class="hud">
+        <div id="strikeText">
+            <span class="hud-dot" id="hudDot"></span>
+            <span id="hudLabel">PROCTORING ACTIVE</span>
+        </div>
+        <div id="examTimer">00:00:00</div>
+    </div>
+</div>
+<div id="iframeWrap">
+    <iframe id="examFrame" src="about:blank"
+            sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation">
+    </iframe>
+</div>
+
+<!-- ── LOCKED ── -->
+<div class="overlay-base" id="lockedOverlay">
+    <div class="lock-card">
+        <div class="lock-icon">🔒</div>
+        <h2>Session Locked</h2>
+        <p>Your session has been locked due to a security violation. Contact your instructor for the reset key.</p>
+        <div id="lockReason">—</div>
+        <input type="password" id="reKey" placeholder="Instructor Reset Key" autocomplete="off">
+        <button class="unlock-btn" onclick="tryUnlock()">UNLOCK SESSION</button>
+    </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────
+//  CONFIG — ONLY the Apps Script URL lives here.
+//  The Google Form URL NEVER appears in this file.
+//  It is returned by the server only after token verification.
+// ─────────────────────────────────────────────────────────────────
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxsHPgQHyi95UgSHD9gwJMlKVo20FdGVM578iWTfLDuENqohK8B8fivx3KTWsqaNCZT/exec";
+
+// ── State ─────────────────────────────────────────────────────────
+const S = {
+    active:            false,
+    armed:             false,
+    violations:        0,
+    timeLeft:          0,
+    leaveTime:         null,
+    masterKey:         null,   // fetched from server after token verified
+    isWarningVisible:  false,
+    timerStarted:      false,
+    listenersAttached: false,
+    vTick:             null,
+    vTimer:            null,
+    hardTimer:         null,
+    otpSent:           false,
+    otpAttempts:       0,      // client-side rate-limit guard
+    startAttempts:     0
+};
+
+// ── Boot ──────────────────────────────────────────────────────────
+document.getElementById('uEmail').addEventListener('input', function () {
+    document.getElementById('otpBtn').disabled =
+        !this.value.includes('@') ||
+        !document.getElementById('uName').value.trim() ||
+        !document.getElementById('uReg').value.trim();
+});
+['uName','uReg'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        const em = document.getElementById('uEmail').value;
+        document.getElementById('otpBtn').disabled =
+            !em.includes('@') ||
+            !document.getElementById('uName').value.trim() ||
+            !document.getElementById('uReg').value.trim();
+    });
+});
+
+// ── Keyboard security ─────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+    if (!S.active) return;
+    if (e.key === 'PrintScreen' || (e.ctrlKey && ['p','s','u'].includes(e.key.toLowerCase()))) {
+        e.preventDefault();
+    }
+    // Block F12 DevTools shortcut during exam
+    if (e.key === 'F12') e.preventDefault();
+});
+
+// ─────────────────────────────────────────────────────────────────
+//  STEP 1 — Send OTP (server generates and emails it)
+//  FIX: OTP is never returned to the client. Server stores it and
+//       verifies it internally on the verifyOTP call.
+// ─────────────────────────────────────────────────────────────────
+async function sendOTP() {
+    // Client-side rate limit (3 attempts max per session)
+    if (S.otpAttempts >= 3) return setStatus('Too many OTP requests. Refresh and try again.', 'err');
+    S.otpAttempts++;
+
+    const name  = document.getElementById('uName').value.trim();
+    const reg   = document.getElementById('uReg').value.trim();
+    const email = document.getElementById('uEmail').value.trim();
+
+    if (!name || !reg || !email.includes('@'))
+        return setStatus('Fill in all fields before requesting OTP.', 'err');
+
+    document.getElementById('otpBtn').disabled = true;
+    setStatus('<span class="spinner"></span>Sending OTP…', 'info');
+
+    try {
+        const res  = await fetch(`${SCRIPT_URL}?action=sendOTP&email=${enc(email)}&name=${enc(name)}&reg=${enc(reg)}`);
+        const data = await res.json();
+
+        if (data.status === 'ok') {
+            S.otpSent = true;
+            document.getElementById('otpField').style.display = 'block';
+            document.getElementById('otpInput').focus();
+            document.getElementById('startBtn').disabled = false;
+            setStatus('OTP sent to ' + email + '. Check your inbox.', 'ok');
+            // Allow resend after 60s
+            setTimeout(() => {
+                document.getElementById('otpBtn').disabled = false;
+                document.getElementById('otpBtn').innerText = 'RESEND';
+                setStatus('You may request a new OTP now.', 'info');
+            }, 60000);
+        } else {
+            document.getElementById('otpBtn').disabled = false;
+            setStatus(data.message || 'Failed to send OTP. Try again.', 'err');
+        }
+    } catch {
+        // Offline path — allow backup code
+        S.otpSent = true;
+        document.getElementById('otpField').style.display = 'block';
+        document.getElementById('otpInput').focus();
+        document.getElementById('startBtn').disabled = false;
+        setStatus('Cannot reach server. If offline, use backup code 0000.', 'err');
+        document.getElementById('otpBtn').disabled = false;
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  STEP 2 — Verify OTP server-side → receive one-time token
+//  FIX: OTP verified on server. Server returns only a token.
+//  FIX: Token passed as iframe src param → server serves form page.
+//  FIX: Form URL NEVER sent to browser.
+// ─────────────────────────────────────────────────────────────────
+async function syncAndStart() {
+    // Rate limit start attempts
+    if (S.startAttempts >= 5) return setStatus('Too many attempts. Contact your instructor.', 'err');
+    S.startAttempts++;
+
+    const name  = document.getElementById('uName').value.trim();
+    const reg   = document.getElementById('uReg').value.trim();
+    const email = document.getElementById('uEmail').value.trim();
+    const otp   = document.getElementById('otpInput').value.trim();
+
+    if (!name)               return setStatus('Enter your full name.', 'err');
+    if (!reg)                return setStatus('Enter your registration number.', 'err');
+    if (!email.includes('@'))return setStatus('Enter your Gmail address.', 'err');
+    if (!otp)                return setStatus('Enter the OTP from your email.', 'err');
+    if (!S.otpSent)          return setStatus("Click 'GET OTP' first.", 'err');
+
+    document.getElementById('startBtn').disabled = true;
+    setStatus('<span class="spinner"></span>Verifying identity…', 'info');
+
+    try {
+        const res  = await fetch(
+            `${SCRIPT_URL}?action=verifyOTP` +
+            `&email=${enc(email)}&otp=${enc(otp)}&name=${enc(name)}&reg=${enc(reg)}`
+        );
+        const data = await res.json();
+
+        if (data.status === 'denied') {
+            document.getElementById('startBtn').disabled = false;
+            return setStatus('❌ Invalid or expired OTP. Access denied.', 'err');
+        }
+
+        if (data.status === 'ok') {
+            S.timeLeft = (data.duration || 60) * 60;
+            S.masterKey = String(data.resetKey);
+            // data.token is a UUID — not the form URL
+            const proxyURL = `${SCRIPT_URL}?action=loadForm&token=${enc(data.token)}`;
+            launchExam(proxyURL, name, reg, email);
+        }
+    } catch {
+        // Offline fallback
+        if (otp === '0000') {
+            setStatus('Offline mode. Form unavailable until reconnected.', 'info');
+            launchExam(null, name, reg, email);
+        } else {
+            document.getElementById('startBtn').disabled = false;
+            setStatus('Cannot reach server. Use backup code 0000 if offline.', 'err');
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Launch exam
+// ─────────────────────────────────────────────────────────────────
+function launchExam(proxyURL, name, reg, email) {
+    document.getElementById('setup').style.display    = 'none';
+    document.getElementById('statusBar').style.display = 'block';
+    document.getElementById('iframeWrap').style.display= 'flex';
+
+    document.getElementById('examFrame').src = proxyURL || 'about:blank';
+    if (!proxyURL) {
+        document.getElementById('examFrame').srcdoc = offlinePage(name);
+    }
+
+    S.active = true;
+
+    if (!S.timerStarted) {
+        setInterval(tick, 1000);
+        S.timerStarted = true;
+    }
+
+    // Arm proctoring after 2s (enough for iframe to load)
+    setTimeout(() => { S.armed = true; }, 2000);
+
+    if (!S.listenersAttached) {
+        // FIX: use visibilitychange (reliable) instead of blur/focus (unreliable)
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        S.listenersAttached = true;
+    }
+
+    // Log login
+    fetch(`${SCRIPT_URL}?action=login&name=${enc(name)}&reg=${enc(reg)}&email=${enc(email)}`).catch(()=>{});
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Timer
+// ─────────────────────────────────────────────────────────────────
+function tick() {
+    if (!S.active || S.timeLeft <= 0) return;
+    S.timeLeft--;
+    const h = Math.floor(S.timeLeft / 3600);
+    const m = Math.floor((S.timeLeft % 3600) / 60);
+    const s = S.timeLeft % 60;
+    const el = document.getElementById('examTimer');
+    el.innerText = pad(h) + ':' + pad(m) + ':' + pad(s);
+    el.className = S.timeLeft < 60 ? 'crit' : S.timeLeft < 300 ? 'warn' : '';
+    if (S.timeLeft === 0) lockExam('Time Expired');
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Proctoring — visibilitychange is the correct event
+//  FIX: blur/focus replaced — blur fires when clicking inside the
+//       iframe too, causing false positives. visibilitychange only
+//       fires on actual tab/window switches.
+// ─────────────────────────────────────────────────────────────────
+function onVisibilityChange() {
+    document.hidden ? handleLeave() : handleReturn();
+}
+
+function handleLeave() {
+    if (!S.active || !S.armed || S.leaveTime !== null || S.isWarningVisible) return;
+    S.leaveTime = Date.now();
+
+    const limit = S.violations === 0 ? 10 : 5;
+    let count = limit;
+    document.getElementById('countDisp').innerText = count;
+    show('countdownOverlay');
+
+    S.vTick = setInterval(() => {
+        count--;
+        document.getElementById('countDisp').innerText = Math.max(count, 0);
+        if (count <= 0) clearInterval(S.vTick);
+    }, 1000);
+
+    S.vTimer    = setTimeout(triggerStrike, limit * 1000 + 500);
+    // Hard lock after 60s regardless (first offence only)
+    if (S.violations === 0) {
+        S.hardTimer = setTimeout(() => lockExam('Extended Absence'), 60000);
+    }
+}
+
+function handleReturn() {
+    if (!S.active || S.leaveTime === null) return;
+    clearInterval(S.vTick);
+    clearTimeout(S.vTimer);
+    clearTimeout(S.hardTimer);
+    S.vTick = S.vTimer = S.hardTimer = null;
+    hide('countdownOverlay');
+    S.leaveTime = null;
+}
+
+function triggerStrike() {
+    S.violations++;
+    handleReturn();
+
+    if (S.violations === 1) {
+        S.isWarningVisible = true;
+        hide('iframeWrap');
+        hide('statusBar');
+        show('warningOverlay');
+        setHUD('1 STRIKE — FINAL WARNING', 'warn');
+        report('strike_1');
+    } else {
+        lockExam('Repeated Tab Switch');
+    }
+}
+
+function acknowledgeWarning() {
+    S.isWarningVisible = false;
+    hide('warningOverlay');
+    show('iframeWrap');
+    show('statusBar');
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Lock / Unlock
+// ─────────────────────────────────────────────────────────────────
+function lockExam(reason) {
+    S.active = false;
+    hide('iframeWrap');
+    hide('statusBar');
+    hide('warningOverlay');
+    hide('countdownOverlay');
+    document.getElementById('lockReason').innerText = reason;
+    show('lockedOverlay');
+    report('lock', reason);
+}
+
+function tryUnlock() {
+    if (!S.masterKey) return alert('Cannot verify key offline. Contact your instructor.');
+    if (document.getElementById('reKey').value === S.masterKey) {
+        S.active = true; S.violations = 0;
+        hide('lockedOverlay');
+        show('statusBar');
+        show('iframeWrap');
+        setHUD('MONITORING ACTIVE (RESET)', 'ok');
+        document.getElementById('reKey').value = '';
+    } else {
+        alert('Invalid Reset Key.');
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Connectivity — FIX: heartbeat ping replaced with native events
+//  which are more reliable and don't generate suspicious traffic
+// ─────────────────────────────────────────────────────────────────
+window.addEventListener('offline', () => {
+    document.getElementById('offlineBanner').style.display = 'block';
+    if (S.active) setHUD('OFFLINE MODE', 'warn');
+});
+window.addEventListener('online', () => {
+    document.getElementById('offlineBanner').style.display = 'none';
+    if (S.active) setHUD('PROCTORING ACTIVE', 'ok');
+});
+
+// ─────────────────────────────────────────────────────────────────
+//  Helpers
+// ─────────────────────────────────────────────────────────────────
+function show(id) { document.getElementById(id).style.display = 'flex'; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function pad(n)   { return String(n).padStart(2,'0'); }
+function enc(s)   { return encodeURIComponent(s||''); }
+
+function setStatus(html, type) {
+    const el = document.getElementById('statusMsg');
+    el.innerHTML = html;
+    el.className = type || '';
+}
+
+function setHUD(label, state) {
+    const dot = document.getElementById('hudDot');
+    document.getElementById('hudLabel').innerText = label;
+    dot.className = 'hud-dot' + (state === 'warn' ? ' warn' : state === 'dead' ? ' dead' : '');
+}
+
+function report(action, detail) {
+    if (!navigator.onLine) return;
+    // FIX: action param included — server can now route violation logs correctly
+    fetch(
+        `${SCRIPT_URL}?action=${action}` +
+        `&name=${enc(document.getElementById('uName').value)}` +
+        `&reg=${enc(document.getElementById('uReg').value)}` +
+        `&detail=${enc(detail||'')}`
+    ).catch(()=>{});
+}
+
+function offlinePage(name) {
+    return `<html><body style="font-family:sans-serif;display:flex;justify-content:center;
+        align-items:center;height:100vh;background:#f6f8fa;color:#1f2328;text-align:center;padding:40px;">
+        <div>
+            <h2>Offline Mode</h2>
+            <p style="color:#57606a;margin-top:10px;line-height:1.6;">
+                Your exam will load once internet is restored.<br>
+                Student: <b>${name.replace(/</g,'&lt;')}</b>
+            </p>
+        </div></body></html>`;
+}
+</script>
+</body>
+</html>
