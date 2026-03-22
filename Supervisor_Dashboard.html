@@ -557,10 +557,23 @@
 
 <script>
 // ─────────────────────────────────────────────────────────────────
-//  CONFIG — loaded from localStorage
+//  CONFIG — pre-filled with your deployment URLs
 // ─────────────────────────────────────────────────────────────────
-let SCRIPT_URL  = localStorage.getItem('kigen_script_url') || '';
-let SHEET_URL   = localStorage.getItem('kigen_sheet_url')  || '';
+const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxsHPgQHyi95UgSHD9gwJMlKVo20FdGVM578iWTfLDuENqohK8B8fivx3KTWsqaNCZT/exec";
+const DEFAULT_SHEET_URL  = "https://docs.google.com/spreadsheets/d/11w6ByI7d9lyvQoY0xpGFKrP1mXoragGybKYdKHI3YYQ/edit";
+
+// Use saved value if valid, otherwise fall back to defaults
+let SCRIPT_URL = localStorage.getItem('kigen_script_url') || '';
+let SHEET_URL  = localStorage.getItem('kigen_sheet_url')  || '';
+
+if (!SCRIPT_URL || !SCRIPT_URL.includes('script.google.com')) {
+    SCRIPT_URL = DEFAULT_SCRIPT_URL;
+    localStorage.setItem('kigen_script_url', SCRIPT_URL);
+}
+if (!SHEET_URL || !SHEET_URL.startsWith('https://')) {
+    SHEET_URL = DEFAULT_SHEET_URL;
+    localStorage.setItem('kigen_sheet_url', SHEET_URL);
+}
 
 // ── State ─────────────────────────────────────────────────────────
 let allLogs      = [];
@@ -572,14 +585,9 @@ let autoRefreshT = null;
 window.addEventListener('DOMContentLoaded', () => {
     tickClock();
     setInterval(tickClock, 1000);
-
-    if (!SCRIPT_URL) {
-        showSetup();
-    } else {
-        applyConfig();
-        refreshAll();
-        startAutoRefresh();
-    }
+    applyConfig();
+    refreshAll();
+    startAutoRefresh();
 });
 
 // ─────────────────────────────────────────────────────────────────
